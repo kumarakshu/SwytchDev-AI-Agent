@@ -1,5 +1,9 @@
 # SwytchDev AI — Autonomous Issue-to-Action Engineering Agent
 
+> **Live Demo:** https://swytchdev-ai-agent-uckq.onrender.com  
+> **Health Check:** https://swytchdev-ai-agent-uckq.onrender.com/api/health  
+> *(Hosted on Render free tier — first load after idle time may take ~30–50s to wake up.)*
+
 An agentic software engineering application that uses **multi-turn LLM tool calling** to interpret natural-language engineering requests, inspect real or sandbox GitHub issues, evaluate severity, selectively create Jira tickets, draft review-only code patch recommendations, and send Slack incident digests — with full execution transparency.
 
 Unlike a fixed automation script, the agent decides **which tools to invoke and which to skip** based on both user intent and intermediate API responses.
@@ -218,5 +222,7 @@ A [`render.yaml`](render.yaml) blueprint is included for single-service deployme
 
 ## Repository & Author
 
+- **Live Demo:** https://swytchdev-ai-agent-uckq.onrender.com
+- **Health Endpoint:** https://swytchdev-ai-agent-uckq.onrender.com/api/health
 - **GitHub:** https://github.com/kumarakshu/SwytchDev-AI-Agent
 - **Developer:** Akash Kumar
