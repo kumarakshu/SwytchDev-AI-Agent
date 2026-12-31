@@ -1,4 +1,4 @@
-# 🚀 SwytchDev AI - Autonomous Software Engineer
+# SwytchDev AI - Autonomous Software Engineer
 
 > **Buildathon Gurgaon Edition 2026 Submission**  
 > **Track 1: AI Software Engineer**  
@@ -6,7 +6,7 @@
 
 ---
 
-## 🏆 Project Overview
+## Project Overview
 
 **SwytchDev AI** automates manual engineering handoffs between repository issue investigation, task creation, code fix recommendations, and team communications.
 
@@ -22,7 +22,7 @@ Rather than executing a hardcoded sequence of API calls, **SwytchDev** acts as a
 
 ---
 
-## 🗺️ Agentic Decision Matrix
+## Agentic Decision Matrix
 
 | User Request Scenario | Swytchcode GitHub API | Swytchcode Jira API | Swytchcode Slack API | AI Code Patch | Execution Outcome |
 | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -32,7 +32,7 @@ Rather than executing a hardcoded sequence of API calls, **SwytchDev** acts as a
 
 ---
 
-## 🔌 Swytchcode APIs Integrated (3+ Mandatory APIs)
+## Swytchcode APIs Integrated (3+ Mandatory APIs)
 
 | Swytchcode API | Trigger Condition | Data Flow & Action | Live API Endpoint |
 | :--- | :--- | :--- | :--- |
@@ -42,7 +42,7 @@ Rather than executing a hardcoded sequence of API calls, **SwytchDev** acts as a
 
 ---
 
-## 📊 Adaptive Agent Execution Architecture (DAG)
+## Adaptive Agent Execution Architecture (DAG)
 
 ```mermaid
 graph TD
@@ -62,7 +62,7 @@ graph TD
 
 ---
 
-## 🖼️ Visual Screenshots & Evidence
+## Visual Screenshots & Evidence
 
 | Component | Visual Demonstration |
 | :--- | :--- |
@@ -73,7 +73,7 @@ graph TD
 
 ---
 
-## 🧪 Verification & Judge Test Scenarios
+## Verification & Judge Test Scenarios
 
 SwytchDev includes preset test scenarios to prove dynamic decision making:
 
@@ -86,7 +86,7 @@ SwytchDev includes preset test scenarios to prove dynamic decision making:
 
 ---
 
-## 🛡️ Security, Governance & Code Patch Safety
+## Security, Governance & Code Patch Safety
 
 - **Human-in-the-Loop Patch Review**: SwytchDev generates **AI Code Patch Recommendations** for developer review rather than auto-merging pull requests into production repositories.
 - **Authorization Token Masking**: All API authorization headers and secrets are automatically masked in the Telemetry Inspector (`Bearer ************`).
@@ -94,14 +94,14 @@ SwytchDev includes preset test scenarios to prove dynamic decision making:
 
 ---
 
-## 🧪 Graceful Failure & Edge Case Handling
+## Graceful Failure & Edge Case Handling
 
 - **Non-existent Resource Requests**: When prompted with non-existent issue numbers, the agent gracefully returns a clean 404 notice without creating redundant Jira tickets or Slack spam.
 - **Prompt Injection Defense**: User prompts and retrieved GitHub payloads are treated strictly as untrusted data inputs, preventing malicious instruction overrides.
 
 ---
 
-## ⚙️ Quickstart & Local Setup
+## Quickstart & Local Setup
 
 ### 1. Prerequisites
 - Node.js `v18+` or `v24+`
@@ -129,7 +129,7 @@ Open **`http://localhost:5173`** in your browser.
 
 ---
 
-## 🎯 Hackathon Deliverables Checklist
+## Hackathon Deliverables Checklist
 
 - [x] **Working AI Agent** (Multi-step reasoning pipeline with dynamic tool selection)
 - [x] **3 Swytchcode APIs Integrated** (GitHub, Jira, Slack)
@@ -140,4 +140,4 @@ Open **`http://localhost:5173`** in your browser.
 
 ---
 
-*Built with ❤️ at Thoughtworks Office, Gurgaon for Build with Swytchcode Buildathon.*
+*Built with at Thoughtworks Office, Gurgaon for Build with Swytchcode Buildathon.*
