@@ -3,13 +3,16 @@ export interface AgentDecisionSummary {
   jiraRequired: boolean;
   slackRequired: boolean;
   patchRequired: boolean;
+  plannerMode: 'llm_tool_calling' | 'deterministic_fallback';
+  plannerLabel: string;
+  targetRepo: string;
   reason: string;
 }
 
 export interface AgentStep {
   stepIndex: number;
   timestamp: string;
-  phase: 'UNDERSTAND' | 'PLAN' | 'TOOL_SELECT' | 'SWYTCHCODE_API_CALL' | 'ANALYZE' | 'FOLLOW_UP' | 'FINAL_RESPONSE';
+  phase: 'UNDERSTAND' | 'PLAN' | 'TOOL_SELECT' | 'API_CALL' | 'SWYTCHCODE_API_CALL' | 'ANALYZE' | 'FOLLOW_UP' | 'FINAL_RESPONSE';
   tool?: 'GitHub' | 'Jira' | 'Slack' | 'AI_Reasoner';
   title: string;
   thought: string;
@@ -21,6 +24,8 @@ export interface AgentStep {
     payload?: any;
     response?: any;
     source?: string;
+    isLive?: boolean;
+    latencyMs?: number;
   };
   status: 'pending' | 'in_progress' | 'completed' | 'failed' | 'skipped';
 }
@@ -30,7 +35,9 @@ export interface CodePatchInfo {
   issueNumber: number;
   issueTitle: string;
   filePath: string;
+  diagnosis: string;
   diffSnippet: string;
+  reviewNote: string;
 }
 
 export interface WorkflowResult {
@@ -41,7 +48,8 @@ export interface WorkflowResult {
   totalSteps: number;
   steps: AgentStep[];
   decisionSummary: AgentDecisionSummary;
-  swytchcodeApisUsed: string[];
+  apisUsed?: string[];
+  swytchcodeApisUsed?: string[];
   summary: {
     githubIssuesAnalyzed: number;
     jiraTicketsCreated: number;
@@ -49,6 +57,23 @@ export interface WorkflowResult {
   };
   codePatch?: CodePatchInfo;
   finalOutput: string;
+}
+
+export interface HealthStatus {
+  status: string;
+  agent: string;
+  version: string;
+  llm: {
+    provider: 'gemini' | 'openai' | 'groq' | 'deterministic';
+    model: string;
+    isLive: boolean;
+    label: string;
+  };
+  services: {
+    github: { mode: string; label: string; isLive: boolean; defaultDemoRepo: string };
+    jira: { mode: string; label: string; isLive: boolean };
+    slack: { mode: string; label: string; isLive: boolean };
+  };
 }
 
 export interface GithubIssue {
@@ -60,6 +85,7 @@ export interface GithubIssue {
   labels: string[];
   user: string;
   created_at: string;
+  html_url?: string;
   severity?: 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW';
 }
 
@@ -72,6 +98,8 @@ export interface JiraTicket {
   priority: 'High' | 'Highest' | 'Medium' | 'Low';
   status: 'To Do' | 'In Progress' | 'Done';
   githubIssueNumber?: number;
+  repo?: string;
+  url?: string;
   created: string;
 }
 
@@ -81,4 +109,5 @@ export interface SlackMessage {
   text: string;
   timestamp: string;
   sender: string;
+  deliveredLive?: boolean;
 }

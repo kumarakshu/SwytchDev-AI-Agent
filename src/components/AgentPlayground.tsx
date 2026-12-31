@@ -1,10 +1,25 @@
 import React, { useState } from 'react';
-import { Play, Terminal, Code2, CheckCircle2, ChevronRight, ChevronDown, Activity, Zap, Cpu, RefreshCw, ShieldCheck } from 'lucide-react';
+import {
+  Play,
+  Terminal,
+  Code2,
+  CheckCircle2,
+  ChevronRight,
+  ChevronDown,
+  Activity,
+  Zap,
+  Cpu,
+  RefreshCw,
+  ShieldCheck,
+  AlertTriangle,
+  RotateCcw
+} from 'lucide-react';
 import type { AgentStep, WorkflowResult } from '../types/agent';
 import confetti from 'canvas-confetti';
 
 interface AgentPlaygroundProps {
   onRunWorkflow: (prompt: string) => void;
+  onResetSandbox: () => void;
   isRunning: boolean;
   steps: AgentStep[];
   currentResult: WorkflowResult | null;
@@ -12,67 +27,70 @@ interface AgentPlaygroundProps {
 
 export const AgentPlayground: React.FC<AgentPlaygroundProps> = ({
   onRunWorkflow,
+  onResetSandbox,
   isRunning,
   steps,
-  currentResult,
+  currentResult
 }) => {
   const [promptInput, setPromptInput] = useState(
-    'Find critical GitHub issues, create Jira tickets and notify Slack.'
+    'Find critical GitHub issues, create Jira tickets, suggest a fix, and notify Slack.'
   );
-
   const [expandedStepIndex, setExpandedStepIndex] = useState<number | null>(null);
 
-  // 3 Official Judge Test Scenarios
   const presets = [
     {
-      id: 'test-1',
-      title: '🧪 TEST 1 — Full Escalation Pipeline',
-      subtitle: 'GitHub ✓ • Jira ✓ • Slack ✓',
-      prompt: 'Find critical GitHub issues, create Jira tickets and notify Slack.'
+      id: 'full-escalation',
+      title: '1. Full Escalation Pipeline',
+      subtitle: 'GitHub ✓ • Jira ✓ • Patch ✓ • Slack ✓',
+      prompt: 'Find critical GitHub issues, create Jira tickets, suggest a fix, and notify Slack.'
     },
     {
-      id: 'test-2',
-      title: '🧪 TEST 2 — Audit Only (No Actions)',
-      subtitle: 'GitHub ✓ • Jira ✗ • Slack ✗',
-      prompt: 'Find the critical issues in repository and summarize them.'
+      id: 'readonly-audit',
+      title: '2. Read-Only Audit',
+      subtitle: 'GitHub ✓ • Jira SKIP • Patch SKIP • Slack SKIP',
+      prompt: 'Audit the repository issues and summarize the critical ones.'
     },
     {
-      id: 'test-3',
-      title: '🧪 TEST 3 — Targeted Jira Sync (#101)',
-      subtitle: 'GitHub ✓ • Jira ✓ • Slack ✗',
+      id: 'targeted-jira',
+      title: '3. Targeted Jira Sync (#101)',
+      subtitle: 'GitHub ✓ • Jira ✓ • Patch SKIP • Slack SKIP',
       prompt: 'Create a Jira ticket for GitHub issue #101.'
+    },
+    {
+      id: 'live-github',
+      title: '4. Live Public Repo Check',
+      subtitle: 'Real GitHub REST API (facebook/react)',
+      prompt: 'Summarize open critical issues in https://github.com/facebook/react'
     }
   ];
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!promptInput.trim() || isRunning) return;
+    setExpandedStepIndex(null);
     onRunWorkflow(promptInput);
   };
 
   const handlePresetSelect = (presetPrompt: string) => {
     setPromptInput(presetPrompt);
+    setExpandedStepIndex(null);
     onRunWorkflow(presetPrompt);
   };
 
-  const triggerConfetti = () => {
-    confetti({
-      particleCount: 80,
-      spread: 70,
-      origin: { y: 0.6 }
-    });
-  };
-
   React.useEffect(() => {
-    if (currentResult && currentResult.decisionSummary?.jiraRequired && currentResult.decisionSummary?.slackRequired) {
-      triggerConfetti();
+    if (
+      currentResult &&
+      currentResult.decisionSummary?.jiraRequired &&
+      currentResult.decisionSummary?.slackRequired &&
+      currentResult.summary.jiraTicketsCreated > 0
+    ) {
+      confetti({ particleCount: 70, spread: 65, origin: { y: 0.65 } });
     }
   }, [currentResult]);
 
   return (
     <div className="space-y-6">
-      
-      {/* Top Banner / Prompt Card */}
+      {/* Prompt Card */}
       <div className="glass-panel rounded-2xl p-6 border border-slate-800 relative overflow-hidden">
         <div className="absolute -right-20 -top-20 w-64 h-64 bg-indigo-600/10 rounded-full blur-3xl pointer-events-none"></div>
 
@@ -82,23 +100,26 @@ export const AgentPlayground: React.FC<AgentPlaygroundProps> = ({
               <Terminal className="w-5 h-5 text-indigo-400" /> Dynamic Agent Prompt Playground
             </h2>
             <p className="text-xs text-slate-400 mt-1">
-              Enter any engineering instruction. SwytchDev dynamically decides tool selection based on request intent and issue severity.
+              Enter a natural-language engineering instruction or paste any public GitHub repository URL. The agent selects only the tools required by your intent and actual API results.
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
-            <span className="px-3 py-1 rounded-full text-xs font-mono bg-indigo-950/80 text-indigo-300 border border-indigo-800/50 flex items-center gap-1.5">
-              <Activity className="w-3.5 h-3.5 text-indigo-400 animate-pulse" /> Adaptive Tool Planner Active
-            </span>
-          </div>
+          <button
+            type="button"
+            onClick={onResetSandbox}
+            disabled={isRunning}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 transition-colors disabled:opacity-50"
+          >
+            <RotateCcw className="w-3.5 h-3.5" /> Reset Demo Data
+          </button>
         </div>
 
-        {/* 3 Verification Test Scenarios for Judges */}
+        {/* Scenario Buttons */}
         <div className="mb-4">
           <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-2">
-            Verify Dynamic Tool Selection (Judge Test Scenarios):
+            Verification Scenarios:
           </label>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
             {presets.map((p) => (
               <button
                 key={p.id}
@@ -111,12 +132,12 @@ export const AgentPlayground: React.FC<AgentPlaygroundProps> = ({
                   <span className="text-xs font-bold text-slate-200 group-hover:text-indigo-300 transition-colors block">
                     {p.title}
                   </span>
-                  <p className="text-[11px] text-slate-400 mt-1 line-clamp-1 italic font-sans">
+                  <p className="text-[11px] text-slate-400 mt-1 line-clamp-2 italic font-sans">
                     "{p.prompt}"
                   </p>
                 </div>
-                <div className="mt-2.5 pt-2 border-t border-slate-800/80 flex items-center justify-between">
-                  <span className="text-[10px] font-mono font-bold text-indigo-400">
+                <div className="mt-2.5 pt-2 border-t border-slate-800/80 flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-mono font-bold text-indigo-400 truncate">
                     {p.subtitle}
                   </span>
                   <span className="text-xs text-indigo-400 group-hover:translate-x-1 transition-transform">▸</span>
@@ -126,7 +147,7 @@ export const AgentPlayground: React.FC<AgentPlaygroundProps> = ({
           </div>
         </div>
 
-        {/* Form Input */}
+        {/* Prompt Input */}
         <form onSubmit={handleSubmit} className="relative">
           <div className="relative flex items-center">
             <textarea
@@ -138,7 +159,7 @@ export const AgentPlayground: React.FC<AgentPlaygroundProps> = ({
                   handleSubmit(e);
                 }
               }}
-              placeholder="Tell SwytchDev Agent what engineering task to automate (e.g. Find critical issues in https://github.com/kumarakshu/carbon-footprint-app)..."
+              placeholder="e.g. Find critical issues in https://github.com/facebook/react and summarize them..."
               rows={2}
               className="w-full pl-4 pr-36 py-3 bg-slate-950/90 rounded-xl border border-slate-700/80 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-sm font-sans resize-none"
             />
@@ -149,7 +170,7 @@ export const AgentPlayground: React.FC<AgentPlaygroundProps> = ({
             >
               {isRunning ? (
                 <>
-                  <RefreshCw className="w-4 h-4 animate-spin" /> Reasoning...
+                  <RefreshCw className="w-4 h-4 animate-spin" /> Running...
                 </>
               ) : (
                 <>
@@ -161,10 +182,9 @@ export const AgentPlayground: React.FC<AgentPlaygroundProps> = ({
         </form>
       </div>
 
-      {/* Main Execution Output Grid */}
+      {/* Main Output Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        
-        {/* Left 2 Cols: Live Execution Trace */}
+        {/* Left 2 Cols: Execution Trace */}
         <div className="lg:col-span-2 space-y-4">
           <div className="glass-panel rounded-2xl p-6 border border-slate-800 min-h-[450px]">
             <div className="flex items-center justify-between pb-4 border-b border-slate-800 mb-4">
@@ -173,7 +193,7 @@ export const AgentPlayground: React.FC<AgentPlaygroundProps> = ({
               </h3>
               {steps.length > 0 && (
                 <span className="text-xs text-slate-400 font-mono">
-                  {steps.length} steps recorded
+                  {steps.length} step(s) recorded
                 </span>
               )}
             </div>
@@ -181,17 +201,15 @@ export const AgentPlayground: React.FC<AgentPlaygroundProps> = ({
             {steps.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-16 text-center text-slate-500">
                 <Cpu className="w-12 h-12 stroke-[1.2] mb-3 text-slate-600 animate-pulse" />
-                <p className="text-sm font-medium text-slate-400">Agent Ready for Execution</p>
+                <p className="text-sm font-medium text-slate-400">Agent Ready</p>
                 <p className="text-xs text-slate-500 max-w-md mt-1">
-                  Click one of the 3 judge test scenarios above to observe how SwytchDev dynamically selects tools based on situation and severity.
+                  Run any scenario above (or type a custom instruction with a GitHub repo URL) to inspect tool selection, API payloads, skipped actions, and final output in real time.
                 </p>
               </div>
             ) : (
               <div className="space-y-3">
                 {steps.map((step, idx) => {
                   const isExpanded = expandedStepIndex === idx;
-
-                  // Tool Badge Helpers
                   const getToolColor = (tool?: string) => {
                     if (tool === 'GitHub') return 'bg-purple-950/80 text-purple-300 border-purple-800/60';
                     if (tool === 'Jira') return 'bg-blue-950/80 text-blue-300 border-blue-800/60';
@@ -201,25 +219,26 @@ export const AgentPlayground: React.FC<AgentPlaygroundProps> = ({
 
                   return (
                     <div
-                      key={idx}
+                      key={`${step.stepIndex}-${idx}`}
                       className={`rounded-xl border overflow-hidden transition-all ${
                         step.status === 'skipped'
-                          ? 'bg-slate-950/60 border-slate-800/50 opacity-70'
-                          : 'bg-slate-900/90 border-slate-800/90'
+                          ? 'bg-slate-950/60 border-slate-800/50 opacity-75'
+                          : step.status === 'failed'
+                            ? 'bg-rose-950/20 border-rose-900/60'
+                            : 'bg-slate-900/90 border-slate-800/90'
                       }`}
                     >
-                      {/* Step Header */}
                       <div
-                        onClick={() => setExpandedStepIndex(isExpanded ? null : idx)}
-                        className="p-4 flex items-start justify-between cursor-pointer hover:bg-slate-800/40 transition-colors"
+                        onClick={() => step.apiDetails && setExpandedStepIndex(isExpanded ? null : idx)}
+                        className={`p-4 flex items-start justify-between ${step.apiDetails ? 'cursor-pointer hover:bg-slate-800/40' : ''} transition-colors`}
                       >
                         <div className="flex items-start gap-3">
-                          <div className="flex items-center justify-center w-7 h-7 rounded-lg bg-slate-800 text-xs font-mono font-bold text-slate-300 border border-slate-700 mt-0.5">
-                            0{step.stepIndex}
+                          <div className="flex items-center justify-center w-7 h-7 rounded-lg bg-slate-800 text-xs font-mono font-bold text-slate-300 border border-slate-700 mt-0.5 shrink-0">
+                            {String(step.stepIndex).padStart(2, '0')}
                           </div>
 
                           <div>
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
                               <span className={`px-2 py-0.5 text-[11px] font-semibold rounded-md border ${getToolColor(step.tool)}`}>
                                 {step.tool || 'AI Agent'}
                               </span>
@@ -228,54 +247,55 @@ export const AgentPlayground: React.FC<AgentPlaygroundProps> = ({
                               </h4>
                             </div>
 
-                            <p className="text-xs text-slate-400 mt-1 font-sans">
+                            <p className="text-xs text-slate-400 mt-1 font-sans whitespace-pre-wrap leading-relaxed">
                               {step.thought}
                             </p>
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 shrink-0 ml-2">
                           {step.apiDetails && (
-                            <span className="px-2 py-0.5 text-[10px] font-mono rounded bg-slate-800 text-indigo-300 border border-indigo-900/50">
-                              Swytchcode API
+                            <span
+                              className={`px-2 py-0.5 text-[10px] font-mono rounded border ${
+                                step.apiDetails.isLive
+                                  ? 'bg-emerald-950/60 text-emerald-300 border-emerald-800/60'
+                                  : 'bg-amber-950/60 text-amber-300 border-amber-800/60'
+                              }`}
+                            >
+                              {step.apiDetails.isLive ? 'LIVE' : 'SANDBOX'}
+                              {typeof step.apiDetails.latencyMs === 'number' ? ` • ${step.apiDetails.latencyMs}ms` : ''}
                             </span>
                           )}
 
-                          {step.status === 'completed' && (
-                            <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                          )}
-
+                          {step.status === 'completed' && <CheckCircle2 className="w-4 h-4 text-emerald-400" />}
+                          {step.status === 'failed' && <AlertTriangle className="w-4 h-4 text-rose-400" />}
                           {step.status === 'skipped' && (
                             <span className="px-2 py-0.5 text-[10px] font-mono rounded bg-amber-950/60 text-amber-400 border border-amber-800/50">
                               SKIPPED
                             </span>
                           )}
-
-                          {step.status === 'in_progress' && (
-                            <RefreshCw className="w-4 h-4 text-indigo-400 animate-spin" />
-                          )}
+                          {step.status === 'in_progress' && <RefreshCw className="w-4 h-4 text-indigo-400 animate-spin" />}
 
                           {step.apiDetails && (
-                            <button className="text-slate-500 hover:text-slate-300 p-1">
+                            <button type="button" className="text-slate-500 hover:text-slate-300 p-1">
                               {isExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
                             </button>
                           )}
                         </div>
                       </div>
 
-                      {/* Expandable Swytchcode API Details Payload Inspector */}
                       {isExpanded && step.apiDetails && (
                         <div className="p-4 bg-slate-950/90 border-t border-slate-800 font-mono-code text-xs space-y-3">
-                          <div className="flex items-center justify-between text-slate-400 border-b border-slate-800/80 pb-2">
-                            <span className="text-indigo-400 font-bold">🔍 Swytchcode API Telemetry</span>
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-slate-400 border-b border-slate-800/80 pb-2">
+                            <span className="text-indigo-400 font-bold">API Telemetry Inspector</span>
                             <span className="px-2 py-0.5 rounded bg-indigo-950 text-indigo-300 text-[10px]">
-                              Source: {step.apiDetails.source || 'Swytchcode API'}
+                              Source: {step.apiDetails.source || 'Unknown'}
                             </span>
                           </div>
 
                           <div>
-                            <span className="text-slate-500 block text-[11px] mb-1">HTTP Endpoint & Method:</span>
-                            <div className="p-2 rounded bg-slate-900 text-emerald-300 border border-slate-800">
+                            <span className="text-slate-500 block text-[11px] mb-1">Endpoint & Method:</span>
+                            <div className="p-2 rounded bg-slate-900 text-emerald-300 border border-slate-800 break-all">
                               <span className="text-purple-400 font-bold mr-2">{step.apiDetails.method}</span>
                               {step.apiDetails.endpoint}
                             </div>
@@ -283,8 +303,8 @@ export const AgentPlayground: React.FC<AgentPlaygroundProps> = ({
 
                           {step.apiDetails.headers && (
                             <div>
-                              <span className="text-slate-500 block text-[11px] mb-1">Authorization Security Header:</span>
-                              <pre className="p-2 rounded bg-slate-900 text-slate-300 border border-slate-800 text-[11px]">
+                              <span className="text-slate-500 block text-[11px] mb-1">Headers (Masked):</span>
+                              <pre className="p-2 rounded bg-slate-900 text-slate-300 border border-slate-800 text-[11px] overflow-x-auto">
                                 {JSON.stringify(step.apiDetails.headers, null, 2)}
                               </pre>
                             </div>
@@ -299,10 +319,10 @@ export const AgentPlayground: React.FC<AgentPlaygroundProps> = ({
                             </div>
                           )}
 
-                          {step.apiDetails.response && (
+                          {step.apiDetails.response !== undefined && (
                             <div>
-                              <span className="text-slate-500 block text-[11px] mb-1">API Response JSON:</span>
-                              <pre className="p-2.5 rounded bg-slate-900 text-indigo-200 overflow-x-auto border border-slate-800 text-[11px] max-h-48">
+                              <span className="text-slate-500 block text-[11px] mb-1">Response JSON:</span>
+                              <pre className="p-2.5 rounded bg-slate-900 text-indigo-200 overflow-x-auto border border-slate-800 text-[11px] max-h-56">
                                 {JSON.stringify(step.apiDetails.response, null, 2)}
                               </pre>
                             </div>
@@ -317,43 +337,54 @@ export const AgentPlayground: React.FC<AgentPlaygroundProps> = ({
           </div>
         </div>
 
-        {/* Right 1 Col: Agent Decision Log & Summary Card */}
+        {/* Right Col: Decision Log, Metrics, Patch */}
         <div className="space-y-4">
-          
-          {/* Agent Decision Summary Card */}
+          {/* Decision Log */}
           <div className="glass-panel rounded-2xl p-5 border border-slate-800 space-y-4">
             <h3 className="text-xs font-bold text-slate-200 flex items-center gap-2 uppercase tracking-wider">
               <ShieldCheck className="w-4 h-4 text-indigo-400" /> Agent Decision Log
             </h3>
 
-            {currentResult && currentResult.decisionSummary ? (
+            {currentResult?.decisionSummary ? (
               <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3 font-sans text-xs">
+                <div className="pb-2 border-b border-slate-800/80 space-y-1 font-mono text-[10px]">
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-500">Planner:</span>
+                    <span className={currentResult.decisionSummary.plannerMode === 'llm_tool_calling' ? 'text-emerald-400 font-bold' : 'text-amber-300 font-bold'}>
+                      {currentResult.decisionSummary.plannerMode === 'llm_tool_calling' ? 'LLM TOOL-CALLING' : 'DETERMINISTIC FALLBACK'}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-500">Target Repo:</span>
+                    <span className="text-indigo-300 truncate max-w-[160px]" title={currentResult.decisionSummary.targetRepo}>
+                      {currentResult.decisionSummary.targetRepo}
+                    </span>
+                  </div>
+                </div>
+
                 <div className="space-y-2 font-mono text-[11px]">
                   <div className="flex items-center justify-between">
-                    <span className="text-slate-400">• GitHub Required:</span>
-                    <span className={currentResult.decisionSummary.githubRequired ? 'text-emerald-400 font-bold' : 'text-slate-500'}>
-                      {currentResult.decisionSummary.githubRequired ? 'YES (Issues Scanned)' : 'NO'}
+                    <span className="text-slate-400">• GitHub:</span>
+                    <span className={currentResult.decisionSummary.githubRequired ? 'text-emerald-400 font-bold' : 'text-amber-400 font-bold'}>
+                      {currentResult.decisionSummary.githubRequired ? 'EXECUTED' : 'SKIPPED'}
                     </span>
                   </div>
-
                   <div className="flex items-center justify-between">
-                    <span className="text-slate-400">• Jira Required:</span>
+                    <span className="text-slate-400">• Jira:</span>
                     <span className={currentResult.decisionSummary.jiraRequired ? 'text-blue-400 font-bold' : 'text-amber-400 font-bold'}>
-                      {currentResult.decisionSummary.jiraRequired ? 'YES (Tickets Created)' : 'SKIPPED (Intent Audit)'}
+                      {currentResult.decisionSummary.jiraRequired ? 'EXECUTED' : 'SKIPPED'}
                     </span>
                   </div>
-
                   <div className="flex items-center justify-between">
-                    <span className="text-slate-400">• Code Patch Required:</span>
+                    <span className="text-slate-400">• Code Patch:</span>
                     <span className={currentResult.decisionSummary.patchRequired ? 'text-indigo-400 font-bold' : 'text-amber-400 font-bold'}>
-                      {currentResult.decisionSummary.patchRequired ? 'YES (Diff Generated)' : 'SKIPPED (Intent Scope)'}
+                      {currentResult.decisionSummary.patchRequired ? 'DRAFTED' : 'SKIPPED'}
                     </span>
                   </div>
-
                   <div className="flex items-center justify-between">
-                    <span className="text-slate-400">• Slack Required:</span>
+                    <span className="text-slate-400">• Slack:</span>
                     <span className={currentResult.decisionSummary.slackRequired ? 'text-emerald-400 font-bold' : 'text-amber-400 font-bold'}>
-                      {currentResult.decisionSummary.slackRequired ? 'YES (Alert Post)' : 'SKIPPED (Intent Audit)'}
+                      {currentResult.decisionSummary.slackRequired ? 'EXECUTED' : 'SKIPPED'}
                     </span>
                   </div>
                 </div>
@@ -365,7 +396,7 @@ export const AgentPlayground: React.FC<AgentPlaygroundProps> = ({
               </div>
             ) : (
               <div className="p-4 rounded-xl bg-slate-950/60 border border-slate-800/80 text-xs text-slate-500 text-center font-sans">
-                Run an agent scenario to inspect the dynamic tool selection decision log.
+                Run an agent scenario to inspect the tool selection decision log.
               </div>
             )}
           </div>
@@ -400,49 +431,43 @@ export const AgentPlayground: React.FC<AgentPlaygroundProps> = ({
             </div>
           </div>
 
-          {/* Generated AI Code Patch Preview */}
+          {/* Code Patch Recommendation */}
           <div className="glass-panel rounded-2xl p-5 border border-slate-800 space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <h3 className="text-xs font-bold text-slate-200 flex items-center gap-1.5 uppercase tracking-wider">
-                <Code2 className="w-4 h-4 text-indigo-400" /> AI Code Patch Recommendation
+                <Code2 className="w-4 h-4 text-indigo-400" /> Code Patch Recommendation
               </h3>
-              <span className="px-2 py-0.5 text-[10px] rounded bg-slate-800 text-indigo-300 font-mono">
-                {currentResult?.decisionSummary?.patchRequired ? 'Recommendation Generated' : 'Scope Filtered'}
+              <span className="px-2 py-0.5 text-[10px] rounded bg-slate-800 text-indigo-300 font-mono shrink-0">
+                {currentResult?.codePatch ? 'Review Draft' : 'Skipped'}
               </span>
             </div>
 
-            {currentResult?.decisionSummary?.patchRequired ? (
+            {currentResult?.codePatch ? (
               <>
-                <p className="text-xs text-slate-400">
-                  {currentResult.codePatch 
-                    ? `Proposed code fix for ${currentResult.codePatch.targetRepo} (Issue #${currentResult.codePatch.issueNumber}):`
-                    : 'Auto-generated code fix recommendation for critical issue:'}
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  {currentResult.codePatch.diagnosis}
                 </p>
-
-                <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 font-mono-code text-[11px] text-slate-300 overflow-x-auto space-y-1">
-                  {currentResult.codePatch ? (
-                    <pre className="text-emerald-400 whitespace-pre-wrap font-mono text-[11px]">
-                      {currentResult.codePatch.diffSnippet}
-                    </pre>
-                  ) : (
-                    <div className="p-2 text-center text-xs text-amber-400 font-mono">
-                      No open critical issues found in target repo to patch.
-                    </div>
-                  )}
+                <div className="text-[10px] font-mono text-indigo-300">
+                  {currentResult.codePatch.targetRepo} • Issue #{currentResult.codePatch.issueNumber} • {currentResult.codePatch.filePath}
                 </div>
+                <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 font-mono-code text-[11px] overflow-x-auto">
+                  <pre className="text-emerald-400 whitespace-pre-wrap font-mono text-[11px]">
+                    {currentResult.codePatch.diffSnippet}
+                  </pre>
+                </div>
+                <p className="text-[10px] text-slate-500 font-mono italic">
+                  {currentResult.codePatch.reviewNote}
+                </p>
               </>
             ) : (
               <div className="p-4 rounded-xl bg-slate-950/80 border border-slate-800 text-xs text-slate-400 font-mono text-center space-y-1">
-                <span className="text-amber-400 font-bold block">SKIPPED (Intent Scope)</span>
-                <span>Code patch recommendation suppressed for read-only / targeted scope.</span>
+                <span className="text-amber-400 font-bold block">NOT GENERATED</span>
+                <span>Suppressed for read-only / targeted scope or when no critical issue requires patching.</span>
               </div>
             )}
           </div>
-
         </div>
-
       </div>
-
     </div>
   );
 };

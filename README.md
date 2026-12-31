@@ -1,200 +1,205 @@
-# SwytchDev AI — Autonomous Software Engineering Agent
+# SwytchDev AI — Autonomous Issue-to-Action Engineering Agent
 
-**An Agentic AI application that understands engineering requests, reasons about tasks, and dynamically orchestrates GitHub, Jira, and Slack workflows.**
+An agentic software engineering application that uses **multi-turn LLM tool calling** to interpret natural-language engineering requests, inspect real or sandbox GitHub issues, evaluate severity, selectively create Jira tickets, draft review-only code patch recommendations, and send Slack incident digests — with full execution transparency.
 
-SwytchDev AI is an autonomous software engineering assistant designed to reduce repetitive engineering operations by connecting repository issue investigation, AI-powered analysis, task management, and team communication into a single intelligent workflow.
-
-Instead of following a fixed sequence of API calls, the agent interprets natural-language instructions, determines which tools are required, executes relevant actions, and presents the results with an execution log.
+Unlike a fixed automation script, the agent decides **which tools to invoke and which to skip** based on both user intent and intermediate API responses.
 
 ---
 
-## Overview
+## Core Capabilities
 
-Software engineering teams regularly spend time investigating repository issues, identifying critical bugs, creating tracking tickets, preparing code recommendations, and communicating updates.
-
-SwytchDev AI brings these operations together through an agentic workflow.
-
-A developer can provide a natural-language instruction such as:
-
-> Investigate critical issues in the repository, create Jira tasks for important bugs, generate suggested fixes, and notify the engineering team on Slack.
-
-The agent interprets the request, retrieves relevant repository information, evaluates issue severity, and dynamically decides which downstream operations are necessary.
-
-### Key Capabilities
-
-- **Natural Language Understanding:** Interprets engineering instructions and identifies the intended workflow.
-- **Dynamic Tool Selection:** Determines which external tools and APIs need to be invoked.
-- **GitHub Issue Investigation:** Retrieves repository issues, descriptions, labels, and available debugging context.
-- **AI-Powered Issue Triage:** Evaluates issue severity and identifies potential root causes.
-- **Jira Task Management:** Creates structured engineering tickets when task creation is requested.
-- **AI Code Recommendations:** Generates suggested code fixes for developer review.
-- **Slack Communication:** Sends engineering alerts and issue summaries when requested.
-- **Execution Transparency:** Displays tool activity, decisions, results, and skipped operations.
+- **Multi-Turn LLM Tool-Calling Loop (`server/agent/llmPlanner.ts`):** Native function calling via **Google Gemini (`gemini-3.5-flash-lite`)**, **OpenAI (`gpt-4o-mini`)**, or **Groq (`llama-3.3-70b-versatile`)** — zero heavyweight agent wrapper bloat.
+- **Transparent Fallback Planner (`server/agent/agentEngine.ts`):** When no LLM API key is configured (or if an LLM request fails), the app degrades cleanly to a deterministic rule-based planner and **explicitly labels** the runtime mode as `DETERMINISTIC FALLBACK` instead of pretending to be live AI.
+- **Real Public GitHub Integration (`server/services/swytchcodeService.ts`):** Fetches live open issues from any public GitHub repository URL or `owner/repo` string via the GitHub REST API (with optional `GITHUB_TOKEN`), **filters out pull requests**, and handles `0` issues or `404`/rate-limit errors gracefully.
+- **Optional Live Jira Cloud & Slack Webhook Delivery:** Supports real **Jira Cloud REST API** (`JIRA_*`) and **Slack Incoming Webhooks** (`SLACK_WEBHOOK_URL`), plus an optional unified **Swytchcode Gateway** (`SWYTCHCODE_API_BASE_URL` + `SWYTCHCODE_API_KEY`). Defaults to clearly labeled in-memory sandboxes when live credentials are omitted.
+- **Real-Time SSE Streaming & Telemetry Inspector:** Streams step-by-step execution events over Server-Sent Events (`/api/agent/stream`) with an expandable inspector showing method, endpoint, masked headers, request payload, response JSON, source (`LIVE` vs `SANDBOX`), and latency (`ms`).
+- **Interactive Views:** Agent Playground, Adaptive Execution DAG (reflecting executed, skipped, and failed nodes), GitHub Issues Feed, Jira Sprint Board, Slack Alert Feed, and System Architecture & Runtime Status.
 
 ---
 
-## How the Agent Works
-
-SwytchDev follows an adaptive execution process rather than blindly executing every available integration.
-
-### 1. Understand the Request
-
-The agent receives a natural-language instruction and identifies:
-
-- The user's intended outcome.
-- Required repository context.
-- Whether issue investigation is necessary.
-- Whether Jira task creation is requested.
-- Whether team notification is required.
-
-### 2. Retrieve Engineering Context
-
-When repository information is required, the agent invokes the GitHub integration to retrieve relevant issues and their available metadata.
-
-### 3. Reason and Evaluate
-
-The agent analyzes retrieved information to determine:
-
-- Issue severity.
-- Potential root causes.
-- Relevant technical context.
-- Required downstream actions.
-
-### 4. Dynamically Execute Tools
-
-Based on the request, the agent selects the relevant integrations.
-
-It avoids unnecessary API calls when an operation is not required.
-
-### 5. Generate Engineering Recommendations
-
-For relevant issues, the agent generates AI-powered code patch recommendations that developers can inspect and review.
-
-### 6. Deliver Results
-
-The agent presents a consolidated execution summary containing the analysis, completed operations, generated recommendations, and tool execution status.
-
----
-
-## Agentic Workflow Examples
-
-| User Instruction | GitHub | Jira | Slack | Outcome |
-|---|---|---|---|---|
-| Summarize open issues | Execute | Skip | Skip | Read-only issue analysis |
-| Create Jira ticket for issue #101 | Execute | Execute | Skip | Targeted task creation |
-| Investigate critical bugs, create tickets and notify the team | Execute | Execute | Execute | Multi-step engineering workflow |
-
-The important distinction is that the agent decides which operations are relevant based on user intent instead of executing every integration for every request.
-
----
-
-## Tool Integrations
-
-SwytchDev integrates with three Swytchcode API services.
-
-### GitHub Integration
-
-**Purpose:** Repository issue investigation.
-
-- Retrieves repository issues.
-- Reads available issue descriptions and labels.
-- Collects available debugging context and stack traces.
-- Provides context for AI-powered issue analysis.
-
-API endpoint:
-
-`GET /v1/github/repos/:repo/issues`
-
-### Jira Integration
-
-**Purpose:** Engineering task management.
-
-- Creates structured Jira tickets.
-- Maps issue severity to task priority.
-- Supports targeted ticket creation based on user instructions.
-
-API endpoint:
-
-`POST /v1/jira/issue`
-
-### Slack Integration
-
-**Purpose:** Engineering team communication.
-
-- Sends formatted engineering alerts.
-- Shares issue summaries and Jira references.
-- Communicates AI-generated fix recommendations.
-
-API endpoint:
-
-`POST /v1/slack/chat.postMessage`
-
----
-
-## System Architecture
+## Architecture
 
 ```mermaid
 flowchart TD
-    A[Developer Natural Language Request]
-    B[Agent Intent Understanding]
-    C[Planning and Tool Selection]
-    D[GitHub API Integration]
-    E[AI Issue Analysis and Severity Assessment]
-    F{Jira Required?}
-    G[Jira Ticket Creation]
-    H[AI Code Patch Recommendation]
-    I{Slack Notification Required?}
-    J[Slack API Integration]
-    K[Execution Summary and Decision Log]
-
-    A --> B
-    B --> C
-    C --> D
-    D --> E
+    A[Natural-Language Request + Optional GitHub URL] --> B[POST /api/agent/run or SSE /api/agent/stream]
+    B --> C{LLM API Key Configured?}
+    C -->|Yes| D["LLM Tool-Calling Loop (Gemini / OpenAI / Groq)"]
+    C -->|No / Error| E[Deterministic Fallback Planner]
+    D --> F["Tool: fetch_github_issues (Live GitHub API or Demo Sandbox)"]
     E --> F
-    F -->|Yes| G
-    F -->|No| H
-    G --> H
-    H --> I
-    I -->|Yes| J
-    I -->|No| K
-    J --> K
+    F --> G{"Issues Found & Valid?"}
+    G -->|Error / 0 Issues / Missing #ID| H[Halt Downstream Actions Safely]
+    G -->|Actionable Issues| I[Severity Triage & Prompt-Injection Guard]
+    I --> J{"Jira Ticket Requested?"}
+    J -->|Yes| K["Tool: create_jira_ticket (Jira Cloud API or Sandbox)"]
+    J -->|No| L[Skip Jira]
+    K --> M{"Patch Requested or Full Escalation?"}
+    L --> M
+    M -->|Yes| N["Tool: generate_code_patch (Human-Review Draft)"]
+    M -->|No| O[Skip Patch]
+    N --> P{"Slack Alert Requested?"}
+    O --> P
+    P -->|Yes| Q["Tool: send_slack_notification (Webhook or Sandbox)"]
+    P -->|No| R[Skip Slack]
+    H --> S[Grounded Summary + Decision Log + Telemetry]
+    Q --> S
+    R --> S
 ```
 
 ---
 
-## Human-in-the-Loop and Security
+## Agent Tools (Function-Calling Schema)
 
-SwytchDev is designed to support developer control and transparent execution.
-
-### Human-in-the-Loop Code Review
-
-The agent generates code patch recommendations instead of automatically merging unreviewed changes into production repositories.
-
-### API Credential Protection
-
-- API authorization headers are masked in the telemetry inspector.
-- Secrets are managed through environment variables.
-- API credentials are not intended to be hardcoded in source files.
-
-### Prompt Injection Protection
-
-User instructions and retrieved repository content are treated as untrusted inputs to reduce the risk of malicious instructions overriding the agent's intended behavior.
-
-### Graceful Error Handling
-
-- Handles unavailable or non-existent repository issues.
-- Avoids unnecessary downstream actions after failed retrieval.
-- Reports execution failures through the application interface.
+| Tool | Purpose | Trigger / Gating Rule |
+| :--- | :--- | :--- |
+| `fetch_github_issues(repo, state)` | Retrieves open/closed/all issues from GitHub REST API (PRs filtered out) or the `demo-workspace/payments-service` sandbox dataset. | Called when repository/issue context is needed. |
+| `create_jira_ticket(issue_number, summary, description, priority, issue_type)` | Creates structured Jira tracking tickets linked to GitHub issues. | Invoked only when requested **and** the issue exists in fetched results (safety guard blocks fabricated IDs). |
+| `generate_code_patch(issue_number, file_path, diagnosis, diff_snippet)` | Drafts a diagnosis and unified-diff code recommendation for developer review. | Invoked only for full escalations or explicit patch/fix requests — never auto-merged. |
+| `send_slack_notification(channel, text, severity)` | Posts an incident digest citing analyzed counts, created Jira ticket keys, and patch status. | Invoked only when team notification is requested **and** meaningful results exist (no spam on `0` issues). |
 
 ---
 
-## Application Screenshots
+## Honest Runtime Mode Matrix
 
-The following screenshots demonstrate the interactive agent interface and its integrations.
+The UI header (`LLM LIVE` / `HYBRID MODE` / `SANDBOX MODE`), Telemetry Inspector, and `/api/health` endpoint report exact runtime status dynamically — no hardcoded "live" badges.
+
+| Component | Live Mode Trigger | Default Without Credentials |
+| :--- | :--- | :--- |
+| **Reasoning Engine** | `GEMINI_API_KEY` (default: `gemini-3.5-flash-lite`), `OPENAI_API_KEY`, or `GROQ_API_KEY` | `Deterministic Planner (rule-based-v2)` |
+| **GitHub** | Any real public `owner/repo` or URL (optional `GITHUB_TOKEN` for higher rate limits / private repos) | Built-in `demo-workspace/payments-service` (4 realistic payment-service issues) |
+| **Jira** | `JIRA_BASE_URL` + `JIRA_EMAIL` + `JIRA_API_TOKEN` (or `SWYTCHCODE_API_BASE_URL`) | `Jira Sandbox (In-Memory)` |
+| **Slack** | `SLACK_WEBHOOK_URL` (or `SWYTCHCODE_API_BASE_URL`) | `Slack Sandbox (In-Memory)` |
+
+---
+
+## Verified End-to-End Test Results
+
+Tested live with **Gemini Tool-Calling (`gemini-3.5-flash-lite`)** across 5 scenarios (`plannerMode: llm_tool_calling`):
+
+| Scenario | Prompt | Target Repo | GitHub | Jira | Patch | Slack | Outcome |
+| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
+| **1. Full Escalation** | `"Find critical GitHub issues, create Jira tickets, suggest a fix, and notify Slack."` | `demo-workspace/payments-service` | 4 | 2 | Yes (`stripe-webhook-handler.ts`) | 1 | Complete multi-step escalation |
+| **2. Read-Only Audit** | `"Audit the repository issues and summarize the critical ones."` | `demo-workspace/payments-service` | 4 | 0 | No | 0 | Downstream mutations skipped |
+| **3. Targeted Jira Sync** | `"Create a Jira ticket for GitHub issue #101."` | `demo-workspace/payments-service` | 4 | 1 | No | 0 | Single ticket created, Slack/patch skipped |
+| **4. Live Public Repo** | `"Summarize open critical issues in https://github.com/facebook/react"` | `facebook/react` | 7 | 0 | No | 0 | Real GitHub REST API (PRs filtered out) |
+| **5. Empty Live Repo** | `"Find critical issues in https://github.com/kumarakshu/carbon-footprint-app, create Jira tickets and notify Slack."` | `kumarakshu/carbon-footprint-app` | 0 | 0 | No | 0 | Agent halted safely — no tickets or Slack spam |
+
+Deterministic fallback mode was also verified across missing-issue (`#999`) and slash-phrase regex safety (`CI/CD`, `high/critical`) scenarios.
+
+---
+
+## Security & Reliability Safeguards
+
+- **Prompt-Injection Defense:** Retrieved GitHub issue titles, bodies, and labels are treated strictly as untrusted data; suspicious instruction-like patterns (e.g., `"ignore previous instructions"`, `"admin privileges"`) are flagged in telemetry.
+- **No Hallucinated Actions:** `create_jira_ticket` rejects any `issue_number` that was not returned by `fetch_github_issues` in the current run.
+- **Human-in-the-Loop Code Patches:** Patch outputs are explicitly framed as review drafts — never automatically committed or merged.
+- **Credential Hygiene:** Secrets live solely in `.env` (gitignored via `.env` / `.env.*` rules). Authorization headers are masked inside the Telemetry Inspector.
+- **Safe Failure Gating:** Invalid/404 repositories, rate limits, `0` open issues, and non-existent issue numbers halt downstream Jira/Patch/Slack calls cleanly.
+- **Clean Repo/Issue Parsing:** Avoids misclassifying slash phrases (`CI/CD`, `high/critical`, `UI/UX`) as GitHub repositories or years (`2026`) as issue numbers.
+
+---
+
+## Project Structure
+
+```text
+SwytchDev-AI-Agent/
+├── server/
+│   ├── index.ts                 # Express 5 API + SSE streaming + static dist/ server
+│   ├── agent/
+│   │   ├── llmPlanner.ts        # Native Gemini / OpenAI / Groq tool-calling client
+│   │   └── agentEngine.ts       # Multi-turn ReAct loop + deterministic fallback + guards
+│   └── services/
+│       └── swytchcodeService.ts # GitHub, Jira, Slack adapters + honest status reporting
+├── src/
+│   ├── App.tsx                  # Workspace state, SSE client, board refresh & reset
+│   ├── types/agent.ts           # Shared TypeScript interfaces
+│   └── components/
+│       ├── Header.tsx           # Real-time LLM LIVE / HYBRID / SANDBOX status & nav
+│       ├── AgentPlayground.tsx  # Prompt UI, presets, live trace, telemetry, decision log
+│       ├── ExecutionGraph.tsx   # DAG view showing completed / skipped / failed nodes
+│       ├── GitHubView.tsx       # Live or sandbox GitHub issues feed
+│       ├── JiraBoardView.tsx    # Jira sprint board (live links or sandbox badge)
+│       ├── SlackFeedView.tsx    # Slack alert feed (live webhook or sandbox badge)
+│       └── ArchitectureView.tsx # Architecture overview & live runtime connection matrix
+├── render.yaml                  # Single-service Render deployment blueprint
+├── .env.example                 # Safe environment variable template
+└── package.json
+```
+
+---
+
+## API Endpoints
+
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `GET` | `/api/health` | Returns live status of the LLM planner and GitHub/Jira/Slack adapters. |
+| `POST` | `/api/agent/run` | Runs an agent workflow synchronously and returns the full `AgentWorkflowResult`. |
+| `GET` | `/api/agent/stream?prompt=...` | Streams execution steps in real time via Server-Sent Events (SSE). |
+| `GET` | `/api/github/issues?repo=...` | Fetches open issues for a specified repo (defaults to `demo-workspace/payments-service`). |
+| `GET` | `/api/jira/tickets` | Returns Jira tickets created in the current session. |
+| `GET` | `/api/slack/messages` | Returns Slack alerts captured/sent in the current session. |
+| `POST` | `/api/sandbox/reset` | Resets in-memory demo tickets, messages, and seed issues. |
+
+---
+
+## Local Setup
+
+### Prerequisites
+- Node.js `v18+`
+- npm `v9+`
+
+### 1. Clone & Install
+```bash
+git clone https://github.com/kumarakshu/SwytchDev-AI-Agent.git
+cd SwytchDev-AI-Agent
+npm install
+```
+
+### 2. Configure Environment
+```bash
+cp .env.example .env
+```
+
+Set a free **Gemini API key** (from [Google AI Studio](https://aistudio.google.com/)) in `.env` to enable live multi-turn LLM tool calling:
+```env
+PORT=3001
+GEMINI_API_KEY=your_gemini_api_key
+GEMINI_MODEL=gemini-3.5-flash-lite
+```
+*(Optional: add `GITHUB_TOKEN`, `SLACK_WEBHOOK_URL`, or `JIRA_BASE_URL` / `JIRA_EMAIL` / `JIRA_API_TOKEN` / `JIRA_PROJECT_KEY` for live downstream integrations. Leave empty to run with clearly labeled sandboxes.)*
+
+### 3. Run Development Server
+```bash
+npm run dev
+```
+- Frontend: `http://localhost:5173`
+- Backend health check: `http://localhost:3001/api/health`
+
+### 4. Production Build & Start (Single Server)
+```bash
+npm run build
+npm start
+```
+Express automatically serves the compiled Vite bundle from `dist/` on `PORT` (default `3001`).
+
+---
+
+## One-Click Cloud Deploy (Render)
+
+A [`render.yaml`](render.yaml) blueprint is included for single-service deployment:
+1. Push this repository to GitHub (already done).
+2. On [Render](https://render.com/), choose **New → Blueprint** and select `kumarakshu/SwytchDev-AI-Agent`.
+3. Add `GEMINI_API_KEY` (and optional `SLACK_WEBHOOK_URL` / `GITHUB_TOKEN` / `JIRA_*`) in Render Environment Variables.
+4. Deploy — Render runs `npm install && npm run build` and starts with `npm start`.
+
+---
+
+## Existing UI Screenshots
+
+*(Original UI captures from the project; see the live deployment or run locally for the latest v2 status badges and 4th live-repo scenario.)*
 
 | Component | Screenshot |
-|---|---|
+| :--- | :--- |
 | Agent Playground and Decision Log | ![Agent Playground](docs/screenshots/agent_playground.png) |
 | API Telemetry and Payload Inspector | ![API Telemetry](docs/screenshots/telemetry.png) |
 | Jira Backlog Integration | ![Jira Board](docs/screenshots/jira_board.png) |
@@ -202,81 +207,16 @@ The following screenshots demonstrate the interactive agent interface and its in
 
 ---
 
-## Running the Application Locally
+## Known Limitations & Next Steps
 
-### Prerequisites
-
-- Node.js v18 or later
-- npm v9 or later
-
-### Clone the Repository
-
-```bash
-git clone https://github.com/kumarakshu/SwytchDev-AI-Agent.git
-
-cd SwytchDev-AI-Agent
-```
-
-### Install Dependencies
-
-```bash
-npm install
-```
-
-### Configure Environment Variables
-
-Copy the example environment configuration:
-
-```bash
-cp .env.example .env
-```
-
-Configure the required API credentials when using live integrations.
-
-The application also supports its configured Swytchcode API Sandbox mode when live credentials are unavailable.
-
-### Start the Development Server
-
-```bash
-npm run dev
-```
-
-Open the application at:
-
-`http://localhost:5173`
+- **In-memory sandbox state:** Demo Jira tickets and Slack alerts reset on server restart unless live Jira Cloud / Slack Webhook credentials are configured.
+- **Persistent storage:** Add SQLite/Postgres audit logging for multi-session execution histories.
+- **Real PR drafts:** Extend the patch tool to open draft pull requests via GitHub API with human approval gates.
+- **Evaluation suite:** Add automated golden-prompt evals verifying tool-selection precision across edge cases.
 
 ---
 
-## Project Structure
+## Repository & Author
 
-The application brings together an interactive agent interface, AI reasoning, external API integrations, and execution monitoring.
-
-Core areas include:
-
-- Agent Playground
-- Intent Understanding and Workflow Planning
-- GitHub Integration
-- Jira Integration
-- Slack Integration
-- AI Issue Analysis
-- Code Patch Recommendations
-- API Telemetry and Decision Logs
-
----
-
-## Project Links
-
-**GitHub Repository:**  
-https://github.com/kumarakshu/SwytchDev-AI-Agent
-
-**Developer:** Akash Kumar
-
----
-
-## Engineering Objective
-
-The objective of SwytchDev AI is to demonstrate how Agentic AI can assist software engineering teams beyond simple conversational interactions.
-
-By combining natural-language understanding, dynamic tool orchestration, contextual reasoning, and human-reviewed engineering recommendations, SwytchDev explores a more intelligent approach to everyday software development workflows.
-
-**SwytchDev AI — From Engineering Instructions to Intelligent Execution.**
+- **GitHub:** https://github.com/kumarakshu/SwytchDev-AI-Agent
+- **Developer:** Akash Kumar
